@@ -130,6 +130,9 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
 .switch.on::after{transform:translateX(18px)}
 .error-msg{font-size:13px;color:var(--danger);margin-top:6px;display:none}
 .error-msg.show{display:block}
+.ntfy-banner{background:var(--accent-bg);border:1px solid var(--accent);border-radius:var(--r);padding:14px;margin:12px 16px 0}
+.ntfy-btn{display:block;width:100%;padding:10px;border:none;border-radius:var(--rs);background:var(--surface);color:var(--accent);font-size:14px;font-weight:600;text-align:center;text-decoration:none;margin-top:6px;cursor:pointer;font-family:var(--font)}
+.ntfy-done-btn{background:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -144,6 +147,18 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
       <button class="lang-btn" id="langBtn" title="Switch voice language">AR</button>
     </div>
   </header>
+  <div id="ntfyBanner" class="ntfy-banner" style="display:none">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+      <i class="fa-solid fa-bell" style="color:var(--accent);font-size:18px"></i>
+      <strong>Setup Reminders</strong>
+    </div>
+    <div style="font-size:13px;color:var(--text-sec);margin-bottom:10px">
+      Install the <b>ntfy</b> app to get reminder sounds:
+    </div>
+    <a id="ntfyInstallLink" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" class="ntfy-btn">1. Install ntfy from Play Store</a>
+    <a id="ntfySubLink" href="#" target="_blank" class="ntfy-btn">2. Subscribe (one tap)</a>
+    <button id="ntfyDoneBtn" class="ntfy-btn ntfy-done-btn">Done — I subscribed!</button>
+  </div>
   <div class="tabs" id="tabs">
     <button class="tab active" data-filter="all">All</button>
     <button class="tab" data-filter="today">Today</button>
@@ -295,6 +310,18 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
       if (!document.hidden) checkReminders();
     });
 
+    var ntfyReady = localStorage.getItem('taskly_ntfy_ready');
+    if (!ntfyReady) {
+      $('ntfyBanner').style.display = 'block';
+    }
+    var topic = getNtfyTopic();
+    $('ntfySubLink').href = 'ntfy://ntfy.sh/' + topic;
+    $('ntfyDoneBtn').addEventListener('click', function() {
+      localStorage.setItem('taskly_ntfy_ready', '1');
+      $('ntfyBanner').style.display = 'none';
+      showToast('Reminders are ready!');
+    });
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').then(function(reg) {
         swReg = reg;
@@ -438,40 +465,41 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     voiceResult = '';
     saveTasks();
     renderTasks();
-
-    var diffMs = reminderTime.getTime() - Date.now();
-    if (diffMs > 0 && diffMs < 86400000) {
-      var secs = Math.round(diffMs / 1000);
-      var minsLeft = Math.ceil(secs / 60);
-      setPhoneTimer(title, secs);
-      showToast(title + ' — timer set for ' + minsLeft + ' min');
-    } else {
-      setPhoneAlarm(title, reminderTime);
-      var timeStr = reminderTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      showToast(title + ' — alarm at ' + timeStr);
-    }
+    sendNtfy(title, reminderTime);
     playSound();
   }
 
-  function setPhoneTimer(title, seconds) {
-    var intent = 'intent:#Intent;' +
-      'action=android.intent.action.SET_TIMER;' +
-      'i.android.intent.extra.alarm.LENGTH=' + seconds + ';' +
-      'S.android.intent.extra.alarm.MESSAGE=' + encodeURIComponent(title) + ';' +
-      'B.android.intent.extra.alarm.SKIP_UI=true;' +
-      'end';
-    window.location = intent;
+  function getNtfyTopic() {
+    var topic = localStorage.getItem('taskly_ntfy_topic');
+    if (!topic) {
+      topic = 'taskly-' + Math.random().toString(36).substr(2, 12);
+      localStorage.setItem('taskly_ntfy_topic', topic);
+    }
+    return topic;
   }
 
-  function setPhoneAlarm(title, date) {
-    var intent = 'intent:#Intent;' +
-      'action=android.intent.action.SET_ALARM;' +
-      'i.android.intent.extra.alarm.HOUR=' + date.getHours() + ';' +
-      'i.android.intent.extra.alarm.MINUTES=' + date.getMinutes() + ';' +
-      'S.android.intent.extra.alarm.MESSAGE=' + encodeURIComponent(title) + ';' +
-      'B.android.intent.extra.alarm.SKIP_UI=true;' +
-      'end';
-    window.location = intent;
+  function sendNtfy(title, date) {
+    var topic = getNtfyTopic();
+    var diffSec = Math.round((date.getTime() - Date.now()) / 1000);
+    if (diffSec < 5) diffSec = 5;
+    var headers = {
+      'Title': 'Taskly',
+      'Tags': 'bell',
+      'Priority': '5'
+    };
+    if (diffSec > 5) {
+      headers['At'] = new Date(Date.now() + diffSec * 1000).toISOString();
+    }
+    fetch('https://ntfy.sh/' + topic, {
+      method: 'POST',
+      headers: headers,
+      body: title
+    }).then(function() {
+      var mins = Math.ceil(diffSec / 60);
+      showToast('Reminder set — ' + mins + ' min');
+    }).catch(function() {
+      showToast('Error sending reminder');
+    });
   }
 
   function normalizeAr(s) {
@@ -856,18 +884,7 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     closeDetail();
 
     if (hasReminder && reminderTime) {
-      var rd = new Date(reminderTime);
-      var diffMs = rd.getTime() - Date.now();
-      if (diffMs > 0 && diffMs < 86400000) {
-        var secs = Math.round(diffMs / 1000);
-        setPhoneTimer(title, secs);
-        var minsLeft = Math.ceil(secs / 60);
-        showToast(title + ' — timer ' + minsLeft + ' min');
-      } else {
-        setPhoneAlarm(title, rd);
-        var timeStr = rd.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        showToast(title + ' — alarm at ' + timeStr);
-      }
+      sendNtfy(title, new Date(reminderTime));
     }
   }
 
