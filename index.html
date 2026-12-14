@@ -419,8 +419,114 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     stopRecording();
     $('voiceOverlay').classList.remove('show');
     if (voiceResult.trim()) {
-      openDetail(null, voiceResult.trim(), true);
+      var parsed = parseTimeFromVoice(voiceResult.trim());
+      openDetail(null, parsed.title, true, parsed.time);
     }
+  }
+
+  function parseTimeFromVoice(text) {
+    var now = new Date();
+    var time = null;
+    var title = text;
+    var arNum = { 'واحد':1,'واحده':1,'دقيقة':1,'دقيقه':1,'ساعة':1,'ساعه':1,
+      'اتنين':2,'اتنتين':2,'تنين':2,'دقيقتين':2,'ساعتين':2,
+      'تلاته':3,'تلاتة':3,'ثلاثة':3,'ثلاث':3,
+      'اربعة':4,'اربعه':4,'أربعة':4,'أربع':4,
+      'خمسة':5,'خمسه':5,'خمس':5,
+      'ستة':6,'سته':6,'ست':6,
+      'سبعة':7,'سبعه':7,'سبع':7,
+      'تمانية':8,'تمانيه':8,'تماني':8,'ثمانية':8,'ثمان':8,
+      'تسعة':9,'تسعه':9,'تسع':9,
+      'عشرة':10,'عشره':10,'عشر':10,
+      'ربع':15,'نص':30,'نصف':30,
+      'عشرين':20,'تلاتين':30,'ثلاثين':30,'اربعين':40,'أربعين':40,'خمسين':50 };
+
+    var timePatterns = [
+      { re: /(?:كمان|بعد)\s+(\S+)\s*(?:دقيقة|دقيقه|دقايق|دقائق)/i, unit: 'min' },
+      { re: /(?:كمان|بعد)\s+(\S+)\s*(?:ساعة|ساعه|ساعات)/i, unit: 'hr' },
+      { re: /(?:كمان|بعد)\s+(?:ربع)\s*(?:ساعة|ساعه)/i, unit: 'fixed', val: 15 },
+      { re: /(?:كمان|بعد)\s+(?:نص|نصف)\s*(?:ساعة|ساعه)/i, unit: 'fixed', val: 30 },
+      { re: /(?:كمان|بعد)\s+(?:دقيقة|دقيقه|دقيقتين)/i, unit: 'min_word' },
+      { re: /(?:كمان|بعد)\s+(?:ساعة|ساعه|ساعتين)/i, unit: 'hr_word' },
+      { re: /in\s+(\d+)\s*min/i, unit: 'min_en' },
+      { re: /in\s+(\d+)\s*hour/i, unit: 'hr_en' },
+      { re: /in\s+(?:an?\s+)?hour/i, unit: 'fixed_en', val: 60 },
+      { re: /in\s+(?:a\s+)?minute/i, unit: 'fixed_en', val: 1 }
+    ];
+
+    for (var i = 0; i < timePatterns.length; i++) {
+      var p = timePatterns[i];
+      var m = text.match(p.re);
+      if (!m) continue;
+      var mins = 0;
+      if (p.unit === 'fixed') {
+        mins = p.val;
+      } else if (p.unit === 'fixed_en') {
+        mins = p.val;
+      } else if (p.unit === 'min_word') {
+        var word = m[0];
+        mins = word.indexOf('دقيقتين') !== -1 ? 2 : 1;
+      } else if (p.unit === 'hr_word') {
+        var word2 = m[0];
+        mins = word2.indexOf('ساعتين') !== -1 ? 120 : 60;
+      } else if (p.unit === 'min' || p.unit === 'hr') {
+        var numStr = m[1];
+        var num = parseInt(numStr) || arNum[numStr] || 0;
+        if (!num) continue;
+        mins = p.unit === 'hr' ? num * 60 : num;
+      } else if (p.unit === 'min_en') {
+        mins = parseInt(m[1]) || 0;
+      } else if (p.unit === 'hr_en') {
+        mins = (parseInt(m[1]) || 0) * 60;
+      }
+      if (mins > 0) {
+        time = new Date(now.getTime() + mins * 60000);
+        title = text.replace(m[0], '').trim();
+        break;
+      }
+    }
+
+    if (!time) {
+      var bukra = text.match(/بكر[اهة]/);
+      if (bukra) {
+        time = new Date(now);
+        time.setDate(time.getDate() + 1);
+        time.setHours(9, 0, 0, 0);
+        title = text.replace(bukra[0], '').trim();
+      }
+    }
+
+    if (!time) {
+      var saaMa = text.match(/الساعة?\s+(\S+)/i) || text.match(/الساعه?\s+(\S+)/i);
+      if (saaMa) {
+        var hr = parseInt(saaMa[1]) || arNum[saaMa[1]] || 0;
+        if (hr > 0 && hr <= 12) {
+          time = new Date(now);
+          if (hr <= now.getHours() && hr < 12) hr += 12;
+          if (hr < now.getHours()) time.setDate(time.getDate() + 1);
+          time.setHours(hr, 0, 0, 0);
+          title = text.replace(saaMa[0], '').trim();
+        }
+      }
+    }
+
+    if (!time) {
+      var atMatch = text.match(/at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+      if (atMatch) {
+        var h = parseInt(atMatch[1]);
+        var mn = parseInt(atMatch[2]) || 0;
+        var ampm = atMatch[3];
+        if (ampm && ampm.toLowerCase() === 'pm' && h < 12) h += 12;
+        if (ampm && ampm.toLowerCase() === 'am' && h === 12) h = 0;
+        time = new Date(now);
+        time.setHours(h, mn, 0, 0);
+        if (time <= now) time.setDate(time.getDate() + 1);
+        title = text.replace(atMatch[0], '').trim();
+      }
+    }
+
+    if (!title) title = text;
+    return { title: title, time: time };
   }
 
   function buildWaveBars() {
@@ -582,7 +688,7 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
 
   function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
-  function openDetail(id, prefill, fromVoice) {
+  function openDetail(id, prefill, fromVoice, parsedTime) {
     editId = id;
     var task = id ? tasks.find(function(t) { return t.id === id; }) : null;
     $('detailTitle').textContent = task ? 'Edit task' : 'New task';
@@ -591,10 +697,13 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     $('taskError').classList.remove('show');
 
     var hasReminder = task && task.reminderTime;
-    $('reminderSwitch').classList.toggle('on', !!hasReminder || !!fromVoice);
-    $('reminderField').classList.toggle('hidden', !hasReminder && !fromVoice);
+    var showReminder = !!hasReminder || !!fromVoice || !!parsedTime;
+    $('reminderSwitch').classList.toggle('on', showReminder);
+    $('reminderField').classList.toggle('hidden', !showReminder);
     if (hasReminder) {
       $('reminderInput').value = task.reminderTime.slice(0, 16);
+    } else if (parsedTime) {
+      $('reminderInput').value = toLocalISO(parsedTime);
     } else {
       var def = new Date(); def.setHours(def.getHours() + 1, 0, 0, 0);
       $('reminderInput').value = toLocalISO(def);
