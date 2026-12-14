@@ -2,7 +2,7 @@
   "name": "Taskly",
   "short_name": "Taskly",
   "description": "Voice-powered task manager with reminders",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#F5F5F7",
   "theme_color": "#3478F6",

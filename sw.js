@@ -1,5 +1,5 @@
 var CACHE = 'taskly-v1';
-var ASSETS = ['/', '/index.html', '/icon.svg', '/manifest.json'];
+var ASSETS = ['./', './index.html', './icon.svg', './manifest.json'];
 
 self.addEventListener('install', function(e) {
   e.waitUntil(caches.open(CACHE).then(function(c) { return c.addAll(ASSETS); }));
