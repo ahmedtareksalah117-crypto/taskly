@@ -420,7 +420,43 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     $('voiceOverlay').classList.remove('show');
     if (voiceResult.trim()) {
       var parsed = parseTimeFromVoice(voiceResult.trim());
-      openDetail(null, parsed.title, true, parsed.time);
+      if (parsed.time) {
+        quickSaveTask(parsed.title, parsed.time);
+      } else {
+        openDetail(null, parsed.title, true, parsed.time);
+      }
+    }
+  }
+
+  function quickSaveTask(title, reminderTime) {
+    tasks.unshift({
+      id: genId(), title: title, done: false,
+      reminderTime: reminderTime.toISOString(),
+      repeat: 'none', voiceCreated: true,
+      createdAt: new Date().toISOString(), completedAt: null
+    });
+    voiceResult = '';
+    saveTasks();
+    renderTasks();
+    showToast('Task saved! Opening Calendar...');
+    playSound();
+    setTimeout(function() { openCalendarIntent(title, reminderTime); }, 500);
+  }
+
+  function openCalendarIntent(title, date) {
+    var end = new Date(date.getTime() + 15 * 60000);
+    var intent = 'intent:#Intent;' +
+      'action=android.intent.action.INSERT;' +
+      'type=vnd.android.cursor.item/event;' +
+      'S.title=' + encodeURIComponent(title) + ';' +
+      'l.beginTime=' + date.getTime() + ';' +
+      'l.endTime=' + end.getTime() + ';' +
+      'B.hasAlarm=true;' +
+      'end';
+    try {
+      window.location = intent;
+    } catch(ex) {
+      addToGoogleCalendar(title, date, 'none');
     }
   }
 
