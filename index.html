@@ -442,20 +442,47 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     voiceResult = '';
   }
 
+  function splitMultiTasks(text) {
+    var parts = text.split(/\s*(?:وفكرني|و\s*فكرني|وكمان\s*فكرني)\s*/i);
+    if (parts.length <= 1) return [text];
+    var result = [];
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (!p) continue;
+      if (i > 0 && !/^(?:ب|في|ان|إن)/.test(p)) {
+        p = 'فكرني ب' + p;
+      }
+      result.push(p);
+    }
+    return result;
+  }
+
   function finishVoice() {
     stopRecording();
     $('voiceOverlay').classList.remove('show');
     if (voiceResult.trim()) {
-      var parsed = parseTimeFromVoice(voiceResult.trim());
-      if (parsed.time) {
-        quickSaveTask(parsed.title, parsed.time);
-      } else {
-        openDetail(null, parsed.title, true, parsed.time);
+      var parts = splitMultiTasks(voiceResult.trim());
+      var savedCount = 0;
+      var noTimePart = null;
+      for (var i = 0; i < parts.length; i++) {
+        var parsed = parseTimeFromVoice(parts[i]);
+        if (parsed.time) {
+          quickSaveTask(parsed.title, parsed.time, parts.length > 1);
+          savedCount++;
+        } else if (!noTimePart) {
+          noTimePart = parsed;
+        }
+      }
+      if (savedCount > 0 && parts.length > 1) {
+        showToast(savedCount + ' tasks saved!');
+      }
+      if (noTimePart && savedCount === 0) {
+        openDetail(null, noTimePart.title, true, noTimePart.time);
       }
     }
   }
 
-  function quickSaveTask(title, reminderTime) {
+  function quickSaveTask(title, reminderTime, batch) {
     tasks.unshift({
       id: genId(), title: title, done: false,
       reminderTime: reminderTime.toISOString(),
@@ -466,7 +493,7 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     saveTasks();
     renderTasks();
     sendNtfy(title, reminderTime);
-    playSound();
+    if (!batch) playSound();
   }
 
   function getNtfyTopic() {

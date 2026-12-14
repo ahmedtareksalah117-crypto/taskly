@@ -1,4 +1,4 @@
-var CACHE = 'taskly-v10';
+var CACHE = 'taskly-v11';
 var ASSETS = ['./', './index.html', './icon.svg', './manifest.json'];
 
 var pendingReminders = [];
