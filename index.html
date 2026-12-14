@@ -152,12 +152,11 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
       <i class="fa-solid fa-bell" style="color:var(--accent);font-size:18px"></i>
       <strong>Setup Reminders</strong>
     </div>
-    <div style="font-size:13px;color:var(--text-sec);margin-bottom:10px">
-      Install the <b>ntfy</b> app to get reminder sounds:
+    <div style="font-size:13px;color:var(--text-sec);margin-bottom:6px">
+      Open the <b>ntfy</b> app and subscribe to this topic:
     </div>
-    <a id="ntfyInstallLink" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" class="ntfy-btn">1. Install ntfy from Play Store</a>
-    <a id="ntfySubLink" href="#" target="_blank" class="ntfy-btn">2. Subscribe (one tap)</a>
-    <button id="ntfyDoneBtn" class="ntfy-btn ntfy-done-btn">Done — I subscribed!</button>
+    <div id="ntfyTopicDisplay" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);padding:12px;text-align:center;font-size:18px;font-weight:700;color:var(--accent);letter-spacing:1px;margin-bottom:10px;user-select:all"></div>
+    <button id="ntfyDoneBtn" class="ntfy-btn ntfy-done-btn">Done!</button>
   </div>
   <div class="tabs" id="tabs">
     <button class="tab active" data-filter="all">All</button>
@@ -311,11 +310,11 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     });
 
     var ntfyReady = localStorage.getItem('taskly_ntfy_ready');
+    var topic = getNtfyTopic();
     if (!ntfyReady) {
       $('ntfyBanner').style.display = 'block';
+      $('ntfyTopicDisplay').textContent = topic;
     }
-    var topic = getNtfyTopic();
-    $('ntfySubLink').href = 'ntfy://ntfy.sh/' + topic;
     $('ntfyDoneBtn').addEventListener('click', function() {
       localStorage.setItem('taskly_ntfy_ready', '1');
       $('ntfyBanner').style.display = 'none';
@@ -443,18 +442,20 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
   }
 
   function splitMultiTasks(text) {
-    var parts = text.split(/\s*(?:وفكرني|و\s*فكرني|وكمان\s*فكرني)\s*/i);
+    var n = normalizeAr(text);
+    var parts = n.split(/\s*(?:وفكرني|و\s+فكرني|وكمان\s+فكرني|و\s+كمان\s+فكرني)\s*/);
     if (parts.length <= 1) return [text];
+    var origParts = text.split(/\s*(?:وفكرني|و\s*فكرني|وكمان\s*فكرني|و\s*كمان\s*فكرني)\s*/);
     var result = [];
-    for (var i = 0; i < parts.length; i++) {
-      var p = parts[i].trim();
+    for (var i = 0; i < origParts.length; i++) {
+      var p = origParts[i].trim();
       if (!p) continue;
-      if (i > 0 && !/^(?:ب|في|ان|إن)/.test(p)) {
+      if (i > 0) {
         p = 'فكرني ب' + p;
       }
       result.push(p);
     }
-    return result;
+    return result.length > 0 ? result : [text];
   }
 
   function finishVoice() {
