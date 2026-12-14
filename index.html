@@ -140,6 +140,7 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
       <div class="header-count" id="headerCount">No tasks yet</div>
     </div>
     <div class="header-right">
+      <button class="lang-btn" id="testNotifBtn" title="Test notification" style="font-size:16px"><i class="fa-solid fa-bell"></i></button>
       <button class="lang-btn" id="langBtn" title="Switch voice language">AR</button>
     </div>
   </header>
@@ -287,16 +288,55 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
       $('taskError').classList.remove('show');
     });
 
-    setInterval(checkReminders, 30000);
-    setTimeout(checkReminders, 3000);
+    setInterval(checkReminders, 15000);
+    setTimeout(checkReminders, 2000);
+
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) checkReminders();
+    });
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(function() {});
+      navigator.serviceWorker.register('sw.js').then(function(reg) {
+        swReg = reg;
+      }).catch(function() {});
     }
 
-    if ('Notification' in window && Notification.permission === 'default') {
-      setTimeout(function() { Notification.requestPermission(); }, 5000);
+    if ('Notification' in window && Notification.permission !== 'granted') {
+      Notification.requestPermission();
     }
+
+    $('testNotifBtn').addEventListener('click', function() {
+      if ('Notification' in window && Notification.permission !== 'granted') {
+        Notification.requestPermission().then(function(p) {
+          if (p === 'granted') doTestNotif();
+          else showToast('Notifications blocked — enable in Settings');
+        });
+      } else {
+        doTestNotif();
+      }
+    });
+
+    syncRemindersToSW();
+  }
+
+  var swReg = null;
+
+  function doTestNotif() {
+    playSound();
+    showToast('Test notification sent!');
+    sendNotification('This is a test reminder from Taskly');
+  }
+
+  function syncRemindersToSW() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then(function(reg) {
+      var pending = tasks.filter(function(t) {
+        return !t.done && t.reminderTime && !shownReminders[t.id];
+      }).map(function(t) {
+        return { id: t.id, title: t.title, time: t.reminderTime };
+      });
+      reg.active.postMessage({ type: 'SYNC_REMINDERS', reminders: pending });
+    });
   }
 
   function setupSpeech() {
@@ -663,8 +703,13 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
   }
 
   function sendNotification(text) {
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try { new Notification('Taskly', { body: text, icon: 'icon.svg', tag: 'taskly-' + Date.now() }); } catch(ex) {}
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (swReg) {
+      try { swReg.showNotification('Taskly', { body: text, icon: 'icon.svg', tag: 'taskly-' + Date.now(), vibrate: [200, 100, 200], requireInteraction: true }); } catch(ex) {
+        try { new Notification('Taskly', { body: text, icon: 'icon.svg' }); } catch(ex2) {}
+      }
+    } else {
+      try { new Notification('Taskly', { body: text, icon: 'icon.svg' }); } catch(ex) {}
     }
   }
 
@@ -673,6 +718,7 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     if (delay > 0 && delay < 86400000) {
       setTimeout(function() { sendNotification(text); showToast(text); playSound(); }, delay);
     }
+    syncRemindersToSW();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
