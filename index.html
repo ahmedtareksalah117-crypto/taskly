@@ -438,26 +438,40 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     voiceResult = '';
     saveTasks();
     renderTasks();
-    showToast('Task saved! Opening Calendar...');
+
+    var diffMs = reminderTime.getTime() - Date.now();
+    if (diffMs > 0 && diffMs < 86400000) {
+      var secs = Math.round(diffMs / 1000);
+      var minsLeft = Math.ceil(secs / 60);
+      setPhoneTimer(title, secs);
+      showToast(title + ' — timer set for ' + minsLeft + ' min');
+    } else {
+      setPhoneAlarm(title, reminderTime);
+      var timeStr = reminderTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      showToast(title + ' — alarm at ' + timeStr);
+    }
     playSound();
-    setTimeout(function() { openCalendarIntent(title, reminderTime); }, 500);
   }
 
-  function openCalendarIntent(title, date) {
-    var end = new Date(date.getTime() + 15 * 60000);
+  function setPhoneTimer(title, seconds) {
     var intent = 'intent:#Intent;' +
-      'action=android.intent.action.INSERT;' +
-      'type=vnd.android.cursor.item/event;' +
-      'S.title=' + encodeURIComponent(title) + ';' +
-      'l.beginTime=' + date.getTime() + ';' +
-      'l.endTime=' + end.getTime() + ';' +
-      'B.hasAlarm=true;' +
+      'action=android.intent.action.SET_TIMER;' +
+      'i.android.intent.extra.alarm.LENGTH=' + seconds + ';' +
+      'S.android.intent.extra.alarm.MESSAGE=' + encodeURIComponent(title) + ';' +
+      'B.android.intent.extra.alarm.SKIP_UI=true;' +
       'end';
-    try {
-      window.location = intent;
-    } catch(ex) {
-      addToGoogleCalendar(title, date, 'none');
-    }
+    window.location = intent;
+  }
+
+  function setPhoneAlarm(title, date) {
+    var intent = 'intent:#Intent;' +
+      'action=android.intent.action.SET_ALARM;' +
+      'i.android.intent.extra.alarm.HOUR=' + date.getHours() + ';' +
+      'i.android.intent.extra.alarm.MINUTES=' + date.getMinutes() + ';' +
+      'S.android.intent.extra.alarm.MESSAGE=' + encodeURIComponent(title) + ';' +
+      'B.android.intent.extra.alarm.SKIP_UI=true;' +
+      'end';
+    window.location = intent;
   }
 
   function normalizeAr(s) {
@@ -842,8 +856,18 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     closeDetail();
 
     if (hasReminder && reminderTime) {
-      scheduleNotification(title, new Date(reminderTime));
-      addToGoogleCalendar(title, new Date(reminderTime), repeat);
+      var rd = new Date(reminderTime);
+      var diffMs = rd.getTime() - Date.now();
+      if (diffMs > 0 && diffMs < 86400000) {
+        var secs = Math.round(diffMs / 1000);
+        setPhoneTimer(title, secs);
+        var minsLeft = Math.ceil(secs / 60);
+        showToast(title + ' — timer ' + minsLeft + ' min');
+      } else {
+        setPhoneAlarm(title, rd);
+        var timeStr = rd.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        showToast(title + ' — alarm at ' + timeStr);
+      }
     }
   }
 
