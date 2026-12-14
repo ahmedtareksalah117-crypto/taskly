@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Taskly</title>
+<meta name="theme-color" content="#3478F6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root {
+  --bg: #F5F5F7; --surface: #FFFFFF; --text: #1A1A1A;
+  --text-sec: #6B7280; --text-mut: #9CA3AF; --border: #E5E7EB;
+  --accent: #3478F6; --accent-h: #2563EB; --accent-bg: #EBF2FF; --accent-tx: #1D4ED8;
+  --success: #34C759; --success-bg: #EDFCF0;
+  --warn: #FF9F0A; --warn-bg: #FFF8EB; --warn-tx: #92400E;
+  --danger: #FF3B30; --danger-bg: #FFF1F0;
+  --r: 14px; --rs: 10px;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --bg: #000000; --surface: #1C1C1E; --text: #F5F5F7;
+    --text-sec: #98989D; --text-mut: #636366; --border: #38383A;
+    --accent: #0A84FF; --accent-h: #409CFF; --accent-bg: #0A2A4A; --accent-tx: #64B5FF;
+    --success: #30D158; --success-bg: #0A2E14;
+    --warn: #FFD60A; --warn-bg: #3A2A00; --warn-tx: #FFD60A;
+    --danger: #FF453A; --danger-bg: #3A1210;
+    color-scheme: dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;overflow:hidden}
+.app{max-width:480px;margin:0 auto;height:100%;display:flex;flex-direction:column;background:var(--bg);position:relative}
+header{padding:16px 20px 12px;padding-top:calc(16px + env(safe-area-inset-top,0px));display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
+.header-right{display:flex;align-items:center;gap:8px}
+.lang-btn{width:36px;height:36px;border-radius:50%;border:none;background:var(--surface);box-shadow:0 0 0 .5px var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;font-weight:600;color:var(--text-sec)}
+.header-count{font-size:13px;color:var(--text-sec);margin-top:2px}
+.tabs{display:flex;gap:6px;padding:0 20px 14px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:7px 16px;border-radius:20px;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:all .2s;border:none;background:var(--surface);color:var(--text-sec);box-shadow:0 0 0 .5px var(--border)}
+.tab.active{background:var(--text);color:var(--bg);box-shadow:none}
+.task-list{flex:1;overflow-y:auto;padding:0 16px 16px;-webkit-overflow-scrolling:touch}
+.task-card{background:var(--surface);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;display:flex;align-items:flex-start;gap:14px;box-shadow:0 0 0 .5px var(--border);transition:opacity .3s,transform .3s;cursor:pointer;position:relative}
+.task-card.completing{opacity:0;transform:scale(.95)}
+.task-card.warn-bg{background:var(--warn-bg);box-shadow:0 0 0 .5px color-mix(in srgb,var(--warn) 25%,transparent)}
+.task-card.accent-bg{background:var(--accent-bg);box-shadow:0 0 0 .5px color-mix(in srgb,var(--accent) 25%,transparent)}
+.task-card.done-card{opacity:.45}
+.check-btn{width:24px;height:24px;border-radius:7px;flex-shrink:0;margin-top:1px;border:2px solid var(--border);background:none;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;color:transparent;font-size:12px}
+.check-btn:hover{border-color:var(--accent)}
+.task-card.warn-bg .check-btn{border-color:var(--warn)}
+.task-card.accent-bg .check-btn{border-color:var(--accent)}
+.check-btn.checked{background:var(--success);border-color:var(--success);color:#fff}
+.task-info{flex:1;min-width:0}
+.task-title{font-size:15px;font-weight:500;line-height:1.4;word-break:break-word}
+.done-card .task-title{text-decoration:line-through;color:var(--text-sec)}
+.task-meta{display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap}
+.task-badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text-sec)}
+.task-badge.repeat{color:var(--accent-tx)}
+.task-badge.reminder{color:var(--warn-tx)}
+.task-badge i{font-size:11px}
+.task-voice{font-size:12px;color:var(--text-mut);margin-left:auto;flex-shrink:0}
+.bottom-bar{padding:12px 16px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;background:var(--bg);border-top:.5px solid var(--border)}
+.text-input-wrap{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:24px;padding:0 16px;box-shadow:0 0 0 .5px var(--border);height:46px}
+.text-input-wrap input{flex:1;border:none;outline:none;font-size:15px;background:transparent;color:var(--text);font-family:var(--font)}
+.text-input-wrap input::placeholder{color:var(--text-mut)}
+.mic-btn{width:50px;height:50px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:20px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:transform .15s;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 40%,transparent);position:relative}
+.mic-btn:active{transform:scale(.92)}
+.mic-btn .pulse{position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:pulse 2s infinite}
+.mic-btn.recording{background:var(--danger);box-shadow:0 4px 14px color-mix(in srgb,var(--danger) 40%,transparent)}
+.mic-btn.recording .pulse{border-color:var(--danger)}
+@keyframes pulse{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.3);opacity:0}}
+.mic-btn.unavailable{display:none}
+.overlay{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 95%,transparent);display:none;flex-direction:column;z-index:100;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.overlay.show{display:flex}
+.voice-overlay{align-items:center;justify-content:center;text-align:center;padding:40px}
+.voice-icon{width:100px;height:100px;border-radius:50%;background:var(--accent-bg);display:flex;align-items:center;justify-content:center;margin-bottom:24px;font-size:40px;color:var(--accent);position:relative}
+.voice-icon.recording-icon{background:var(--danger-bg);color:var(--danger)}
+.voice-icon .ring1{position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--accent);opacity:.3}
+.voice-icon .ring2{position:absolute;inset:-18px;border-radius:50%;border:1.5px solid var(--accent);opacity:.15}
+.voice-status{font-size:20px;font-weight:600;margin-bottom:8px}
+.voice-text{font-size:16px;color:var(--text-sec);line-height:1.5;min-height:48px;max-width:280px;direction:rtl}
+.voice-lang{font-size:13px;color:var(--text-mut);margin-top:4px}
+.voice-waves{display:flex;gap:4px;align-items:center;height:32px;margin:24px 0 32px;justify-content:center}
+.voice-waves .bar{width:3px;border-radius:2px;background:var(--accent);animation:wave 1s ease-in-out infinite}
+@keyframes wave{0%,100%{height:8px;opacity:.3}50%{height:24px;opacity:1}}
+.voice-btns{display:flex;gap:16px;align-items:center}
+.stop-btn{width:60px;height:60px;border-radius:50%;border:none;background:var(--danger);color:#fff;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.done-voice-btn{width:60px;height:60px;border-radius:50%;border:none;background:var(--success);color:#fff;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.detail-overlay{justify-content:flex-end}
+.detail-sheet{background:var(--surface);border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:85vh;overflow-y:auto;animation:slideUp .3s ease-out}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.detail-header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.detail-header button{background:none;border:none;font-size:18px;color:var(--text);cursor:pointer;padding:4px}
+.detail-header h2{font-size:18px;font-weight:600}
+.detail-header .delete-btn{margin-left:auto;color:var(--danger);font-size:16px}
+.field-group{margin-bottom:16px}
+.field-group label{display:block;font-size:13px;font-weight:500;color:var(--text-sec);margin-bottom:8px}
+.field-input{width:100%;padding:12px 14px;border-radius:var(--rs);border:.5px solid var(--border);font-size:15px;font-family:var(--font);background:var(--surface);color:var(--text);outline:none}
+.field-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.field-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:.5px solid var(--border)}
+.field-row-label{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--text)}
+.field-row-label i{font-size:16px;color:var(--text-sec);width:20px;text-align:center}
+.repeat-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{padding:8px 16px;border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all .2s;background:var(--surface);color:var(--text-sec);box-shadow:0 0 0 .5px var(--border)}
+.chip.active{background:var(--accent);color:#fff;box-shadow:none}
+.save-btn{width:100%;padding:15px;border-radius:var(--r);border:none;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:20px;font-family:var(--font);transition:background .2s}
+.save-btn:hover{background:var(--accent-h)}
+.save-btn:active{transform:scale(.98)}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 40px;text-align:center;color:var(--text-sec)}
+.empty-state i{font-size:48px;margin-bottom:16px;color:var(--text-mut)}
+.empty-state p{font-size:15px;line-height:1.6}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--surface);border-radius:var(--r);padding:14px 20px;box-shadow:0 8px 30px rgba(0,0,0,.12),0 0 0 .5px var(--border);display:flex;align-items:center;gap:12px;z-index:200;max-width:360px;width:calc(100% - 40px);animation:toastIn .3s ease-out}
+@keyframes toastIn{from{transform:translateX(-50%) translateY(-120%)}to{transform:translateX(-50%) translateY(0)}}
+.toast i{font-size:20px;color:var(--warn);flex-shrink:0}
+.toast-text{font-size:14px;font-weight:500}
+.toast-dismiss{margin-left:auto;background:none;border:none;color:var(--text-mut);cursor:pointer;font-size:16px;padding:4px}
+.hidden{display:none!important}
+.switch{width:44px;height:26px;border-radius:13px;padding:2px;background:var(--border);border:none;cursor:pointer;transition:background .2s;flex-shrink:0}
+.switch::after{content:'';display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.switch.on{background:var(--accent)}
+.switch.on::after{transform:translateX(18px)}
+.error-msg{font-size:13px;color:var(--danger);margin-top:6px;display:none}
+.error-msg.show{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Taskly</h1>
+      <div class="header-count" id="headerCount">No tasks yet</div>
+    </div>
+    <div class="header-right">
+      <button class="lang-btn" id="langBtn" title="Switch voice language">AR</button>
+    </div>
+  </header>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-filter="all">All</button>
+    <button class="tab" data-filter="today">Today</button>
+    <button class="tab" data-filter="recurring">Recurring</button>
+    <button class="tab" data-filter="done">Done</button>
+  </div>
+  <div class="task-list" id="taskList"></div>
+  <div class="bottom-bar">
+    <div class="text-input-wrap">
+      <i class="fa-solid fa-plus" style="color:var(--text-mut);font-size:14px"></i>
+      <input type="text" id="quickInput" placeholder="Add a new task..." autocomplete="off">
+    </div>
+    <button class="mic-btn" id="micBtn" aria-label="Add task by voice">
+      <i class="fa-solid fa-microphone" id="micIcon"></i>
+      <span class="pulse"></span>
+    </button>
+  </div>
+</div>
+
+<div class="overlay voice-overlay" id="voiceOverlay">
+  <div class="voice-icon" id="voiceIcon">
+    <i class="fa-solid fa-microphone"></i>
+    <span class="ring1"></span>
+    <span class="ring2"></span>
+  </div>
+  <div class="voice-status" id="voiceStatus">Listening...</div>
+  <div class="voice-text" id="voiceText">قول الـ task بتاعتك...</div>
+  <div class="voice-lang" id="voiceLang">Arabic (Egyptian)</div>
+  <div class="voice-waves" id="voiceWaves"></div>
+  <div class="voice-btns">
+    <button class="stop-btn" id="stopBtn" aria-label="Cancel"><i class="fa-solid fa-xmark"></i></button>
+    <button class="done-voice-btn hidden" id="doneVoiceBtn" aria-label="Done"><i class="fa-solid fa-check"></i></button>
+  </div>
+</div>
+
+<div class="overlay detail-overlay" id="detailOverlay">
+  <div style="flex:1" id="detailBackdrop"></div>
+  <div class="detail-sheet" id="detailSheet">
+    <div class="detail-header">
+      <button id="detailClose" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+      <h2 id="detailTitle">New task</h2>
+      <button class="delete-btn hidden" id="detailDelete" aria-label="Delete task"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    <div class="field-group">
+      <label>Task</label>
+      <input class="field-input" type="text" id="detailTaskInput" placeholder="What do you need to do?">
+      <div class="error-msg" id="taskError">Enter a task first</div>
+    </div>
+    <div class="field-row">
+      <div class="field-row-label"><i class="fa-solid fa-bell"></i> Reminder</div>
+      <button class="switch" id="reminderSwitch" aria-label="Toggle reminder"></button>
+    </div>
+    <div class="field-group hidden" id="reminderField" style="padding-top:8px">
+      <input class="field-input" type="datetime-local" id="reminderInput">
+    </div>
+    <div class="field-group" style="padding-top:4px">
+      <label>Repeat</label>
+      <div class="repeat-chips" id="repeatChips">
+        <button class="chip active" data-repeat="none">None</button>
+        <button class="chip" data-repeat="daily">Every day</button>
+        <button class="chip" data-repeat="weekdays">Weekdays</button>
+        <button class="chip" data-repeat="weekly">Every week</button>
+        <button class="chip" data-repeat="monthly">Every month</button>
+      </div>
+    </div>
+    <button class="save-btn" id="saveBtn">Save task</button>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+(function() {
+  var tasks = [];
+  var filter = 'all';
+  var editId = null;
+  var voiceResult = '';
+  var shownReminders = {};
+  var recognition = null;
+  var isRecording = false;
+  var voiceLang = localStorage.getItem('taskly_lang') || 'ar-EG';
+  var langs = [
+    { code: 'ar-EG', label: 'AR', name: 'Arabic (Egyptian)' },
+    { code: 'en-US', label: 'EN', name: 'English' }
+  ];
+  var langIdx = langs.findIndex(function(l) { return l.code === voiceLang; });
+  if (langIdx < 0) langIdx = 0;
+
+  var $ = function(id) { return document.getElementById(id); };
+
+  function init() {
+    loadTasks();
+    renderTasks();
+    setupSpeech();
+    buildWaveBars();
+
+    $('langBtn').textContent = langs[langIdx].label;
+    $('langBtn').addEventListener('click', function() {
+      langIdx = (langIdx + 1) % langs.length;
+      voiceLang = langs[langIdx].code;
+      localStorage.setItem('taskly_lang', voiceLang);
+      this.textContent = langs[langIdx].label;
+    });
+
+    $('tabs').addEventListener('click', function(e) {
+      var tab = e.target.closest('.tab');
+      if (!tab) return;
+      document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      filter = tab.dataset.filter;
+      renderTasks();
+    });
+
+    $('quickInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && e.target.value.trim()) {
+        openDetail(null, e.target.value.trim());
+        e.target.value = '';
+      }
+    });
+
+    $('micBtn').addEventListener('click', toggleVoice);
+    $('stopBtn').addEventListener('click', cancelVoice);
+    $('doneVoiceBtn').addEventListener('click', finishVoice);
+    $('detailClose').addEventListener('click', closeDetail);
+    $('detailBackdrop').addEventListener('click', closeDetail);
+    $('detailDelete').addEventListener('click', deleteTask);
+    $('saveBtn').addEventListener('click', saveTask);
+
+    $('reminderSwitch').addEventListener('click', function() {
+      this.classList.toggle('on');
+      $('reminderField').classList.toggle('hidden', !this.classList.contains('on'));
+    });
+
+    $('repeatChips').addEventListener('click', function(e) {
+      var chip = e.target.closest('.chip');
+      if (!chip) return;
+      document.querySelectorAll('#repeatChips .chip').forEach(function(c) { c.classList.remove('active'); });
+      chip.classList.add('active');
+    });
+
+    $('detailTaskInput').addEventListener('input', function() {
+      $('taskError').classList.remove('show');
+    });
+
+    setInterval(checkReminders, 30000);
+    setTimeout(checkReminders, 3000);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function() {});
+    }
+
+    if ('Notification' in window && Notification.permission === 'default') {
+      setTimeout(function() { Notification.requestPermission(); }, 5000);
+    }
+  }
+
+  function setupSpeech() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      $('micBtn').classList.add('unavailable');
+      return;
+    }
+    recognition = new SR();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = function(e) {
+      var final = '';
+      var interim = '';
+      for (var i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) {
+          final += e.results[i][0].transcript;
+        } else {
+          interim += e.results[i][0].transcript;
+        }
+      }
+      voiceResult = final;
+      var display = final + interim;
+      $('voiceText').textContent = display || 'قول الـ task بتاعتك...';
+      if (final) {
+        $('doneVoiceBtn').classList.remove('hidden');
+      }
+    };
+
+    recognition.onerror = function(e) {
+      if (e.error === 'not-allowed') {
+        $('micBtn').classList.add('unavailable');
+      }
+      stopRecording();
+    };
+
+    recognition.onend = function() {
+      if (isRecording) {
+        try { recognition.lang = voiceLang; recognition.start(); } catch(ex) { stopRecording(); }
+      }
+    };
+  }
+
+  function toggleVoice() {
+    if (isRecording) {
+      finishVoice();
+    } else {
+      startVoice();
+    }
+  }
+
+  function startVoice() {
+    if (!recognition) return;
+    voiceResult = '';
+    isRecording = true;
+    $('voiceText').textContent = voiceLang.startsWith('ar') ? 'قول الـ task بتاعتك...' : 'Say your task...';
+    $('voiceLang').textContent = langs[langIdx].name;
+    $('voiceStatus').textContent = voiceLang.startsWith('ar') ? 'بسمعك...' : 'Listening...';
+    $('voiceOverlay').classList.add('show');
+    $('doneVoiceBtn').classList.add('hidden');
+    $('micBtn').classList.add('recording');
+    recognition.lang = voiceLang;
+    try { recognition.start(); } catch(ex) {}
+  }
+
+  function stopRecording() {
+    isRecording = false;
+    $('micBtn').classList.remove('recording');
+    try { recognition.stop(); } catch(ex) {}
+  }
+
+  function cancelVoice() {
+    stopRecording();
+    $('voiceOverlay').classList.remove('show');
+    voiceResult = '';
+  }
+
+  function finishVoice() {
+    stopRecording();
+    $('voiceOverlay').classList.remove('show');
+    if (voiceResult.trim()) {
+      openDetail(null, voiceResult.trim(), true);
+    }
+  }
+
+  function buildWaveBars() {
+    var w = $('voiceWaves');
+    for (var i = 0; i < 12; i++) {
+      var bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.style.animationDelay = (i * 0.08) + 's';
+      bar.style.height = (8 + Math.random() * 16) + 'px';
+      w.appendChild(bar);
+    }
+  }
+
+  function loadTasks() {
+    try { tasks = JSON.parse(localStorage.getItem('taskly_tasks') || '[]'); } catch(ex) { tasks = []; }
+  }
+
+  function saveTasks() {
+    try { localStorage.setItem('taskly_tasks', JSON.stringify(tasks)); } catch(ex) {}
+  }
+
+  function filtered() {
+    var now = new Date();
+    var todayStr = now.toISOString().slice(0, 10);
+    switch (filter) {
+      case 'today':
+        return tasks.filter(function(t) { return !t.done && (!t.reminderTime || t.reminderTime.slice(0, 10) <= todayStr); });
+      case 'recurring':
+        return tasks.filter(function(t) { return !t.done && t.repeat && t.repeat !== 'none'; });
+      case 'done':
+        return tasks.filter(function(t) { return t.done; });
+      default:
+        return tasks.filter(function(t) { return !t.done; }).concat(tasks.filter(function(t) { return t.done; }));
+    }
+  }
+
+  function renderTasks() {
+    var list = $('taskList');
+    var items = filtered();
+    var pending = tasks.filter(function(t) { return !t.done; }).length;
+    $('headerCount').textContent = pending === 0 ? 'All clear!' : pending + ' pending task' + (pending > 1 ? 's' : '');
+
+    if (items.length === 0) {
+      var msgs = {
+        all: ['fa-clipboard-list', 'No tasks yet. Add one by typing below or tap the mic button.'],
+        today: ['fa-calendar-day', 'Nothing scheduled for today.'],
+        recurring: ['fa-repeat', 'No recurring tasks. Create one to build a habit.'],
+        done: ['fa-circle-check', 'No completed tasks yet.']
+      };
+      var m = msgs[filter] || msgs.all;
+      list.innerHTML = '<div class="empty-state"><i class="fa-solid ' + m[0] + '"></i><p>' + escHtml(m[1]) + '</p></div>';
+      return;
+    }
+
+    var frag = document.createDocumentFragment();
+    items.forEach(function(task) {
+      var card = document.createElement('div');
+      card.className = 'task-card';
+      if (task.done) card.classList.add('done-card');
+      else if (task.reminderTime && isUpcoming(task.reminderTime)) card.classList.add('warn-bg');
+      else if (task.repeat && task.repeat !== 'none') card.classList.add('accent-bg');
+
+      var checkCls = task.done ? 'check-btn checked' : 'check-btn';
+      var checkIcon = task.done ? '<i class="fa-solid fa-check"></i>' : '';
+
+      var metaHtml = '';
+      if (task.repeat && task.repeat !== 'none') {
+        var labels = { daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', monthly: 'Every month' };
+        metaHtml += '<span class="task-badge repeat"><i class="fa-solid fa-repeat"></i> ' + escHtml(labels[task.repeat] || task.repeat) + '</span>';
+      }
+      if (task.reminderTime && !task.done) {
+        metaHtml += '<span class="task-badge reminder"><i class="fa-solid fa-bell"></i> ' + escHtml(formatTime(task.reminderTime)) + '</span>';
+      }
+
+      var voiceTag = task.voiceCreated ? '<span class="task-voice"><i class="fa-solid fa-microphone" style="font-size:11px"></i></span>' : '';
+
+      card.innerHTML =
+        '<button class="' + checkCls + '" data-action="toggle" data-id="' + escHtml(task.id) + '">' + checkIcon + '</button>' +
+        '<div class="task-info" data-action="edit" data-id="' + escHtml(task.id) + '">' +
+          '<div class="task-title">' + escHtml(task.title) + '</div>' +
+          (metaHtml ? '<div class="task-meta">' + metaHtml + voiceTag + '</div>' : '') +
+        '</div>';
+
+      card.addEventListener('click', function(e) {
+        var action = e.target.closest('[data-action]');
+        if (!action) return;
+        if (action.dataset.action === 'toggle') toggleTask(task.id);
+        else if (action.dataset.action === 'edit') openDetail(task.id);
+      });
+
+      frag.appendChild(card);
+    });
+
+    list.innerHTML = '';
+    list.appendChild(frag);
+  }
+
+  function escHtml(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+  function isUpcoming(timeStr) {
+    var d = new Date(timeStr);
+    var now = new Date();
+    var diff = d - now;
+    return diff > 0 && diff < 3600000;
+  }
+
+  function formatTime(timeStr) {
+    try {
+      var d = new Date(timeStr);
+      var now = new Date();
+      var isToday = d.toDateString() === now.toDateString();
+      var tmrw = new Date(now); tmrw.setDate(tmrw.getDate() + 1);
+      var isTomorrow = d.toDateString() === tmrw.toDateString();
+      var time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (isToday) return 'Today, ' + time;
+      if (isTomorrow) return 'Tomorrow, ' + time;
+      return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time;
+    } catch(ex) { return timeStr; }
+  }
+
+  function toggleTask(id) {
+    var task = tasks.find(function(t) { return t.id === id; });
+    if (!task) return;
+
+    if (task.done) {
+      task.done = false;
+      task.completedAt = null;
+    } else {
+      task.done = true;
+      task.completedAt = new Date().toISOString();
+      if (task.repeat && task.repeat !== 'none') {
+        var nextTime = getNextOccurrence(task.reminderTime || new Date().toISOString(), task.repeat);
+        tasks.unshift({
+          id: genId(), title: task.title, done: false, repeat: task.repeat,
+          reminderTime: nextTime, voiceCreated: task.voiceCreated,
+          createdAt: new Date().toISOString(), completedAt: null
+        });
+      }
+    }
+    saveTasks();
+    renderTasks();
+  }
+
+  function getNextOccurrence(fromStr, repeat) {
+    var d = new Date(fromStr);
+    var now = new Date();
+    if (d < now) d.setTime(now.getTime());
+    switch (repeat) {
+      case 'daily': d.setDate(d.getDate() + 1); break;
+      case 'weekdays':
+        d.setDate(d.getDate() + 1);
+        while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+        break;
+      case 'weekly': d.setDate(d.getDate() + 7); break;
+      case 'monthly': d.setMonth(d.getMonth() + 1); break;
+    }
+    return d.toISOString();
+  }
+
+  function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  function openDetail(id, prefill, fromVoice) {
+    editId = id;
+    var task = id ? tasks.find(function(t) { return t.id === id; }) : null;
+    $('detailTitle').textContent = task ? 'Edit task' : 'New task';
+    $('detailDelete').classList.toggle('hidden', !task);
+    $('detailTaskInput').value = task ? task.title : (prefill || '');
+    $('taskError').classList.remove('show');
+
+    var hasReminder = task && task.reminderTime;
+    $('reminderSwitch').classList.toggle('on', !!hasReminder || !!fromVoice);
+    $('reminderField').classList.toggle('hidden', !hasReminder && !fromVoice);
+    if (hasReminder) {
+      $('reminderInput').value = task.reminderTime.slice(0, 16);
+    } else {
+      var def = new Date(); def.setHours(def.getHours() + 1, 0, 0, 0);
+      $('reminderInput').value = toLocalISO(def);
+    }
+
+    var repeat = task ? (task.repeat || 'none') : 'none';
+    document.querySelectorAll('#repeatChips .chip').forEach(function(c) {
+      c.classList.toggle('active', c.dataset.repeat === repeat);
+    });
+
+    $('detailOverlay').classList.add('show');
+    if (!id) setTimeout(function() { $('detailTaskInput').focus(); }, 100);
+  }
+
+  function toLocalISO(d) {
+    var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function closeDetail() {
+    $('detailOverlay').classList.remove('show');
+    editId = null;
+  }
+
+  function saveTask() {
+    var title = $('detailTaskInput').value.trim();
+    if (!title) {
+      $('taskError').classList.add('show');
+      return;
+    }
+    var hasReminder = $('reminderSwitch').classList.contains('on');
+    var reminderTime = hasReminder ? new Date($('reminderInput').value).toISOString() : null;
+    var activeChip = document.querySelector('#repeatChips .chip.active');
+    var repeat = activeChip ? activeChip.dataset.repeat : 'none';
+
+    if (editId) {
+      var task = tasks.find(function(t) { return t.id === editId; });
+      if (task) {
+        task.title = title;
+        task.reminderTime = reminderTime;
+        task.repeat = repeat;
+      }
+    } else {
+      tasks.unshift({
+        id: genId(), title: title, done: false, reminderTime: reminderTime,
+        repeat: repeat, voiceCreated: voiceResult.trim().length > 0,
+        createdAt: new Date().toISOString(), completedAt: null
+      });
+    }
+    voiceResult = '';
+    saveTasks();
+    renderTasks();
+    closeDetail();
+
+    if (hasReminder && reminderTime) scheduleNotification(title, new Date(reminderTime));
+  }
+
+  function deleteTask() {
+    if (!editId) return;
+    tasks = tasks.filter(function(t) { return t.id !== editId; });
+    saveTasks();
+    renderTasks();
+    closeDetail();
+  }
+
+  function checkReminders() {
+    var now = new Date();
+    tasks.forEach(function(task) {
+      if (task.done || !task.reminderTime || shownReminders[task.id]) return;
+      var rem = new Date(task.reminderTime);
+      if (rem <= now) {
+        shownReminders[task.id] = true;
+        showToast(task.title);
+        playSound();
+        sendNotification(task.title);
+      }
+    });
+  }
+
+  function showToast(text) {
+    var toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.innerHTML = '<i class="fa-solid fa-bell"></i><span class="toast-text"></span><button class="toast-dismiss"><i class="fa-solid fa-xmark"></i></button>';
+    toast.querySelector('.toast-text').textContent = text;
+    toast.querySelector('.toast-dismiss').addEventListener('click', function() { toast.remove(); });
+    $('toastContainer').appendChild(toast);
+    setTimeout(function() { if (toast.parentNode) toast.remove(); }, 8000);
+  }
+
+  function playSound() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [587, 784, 880].forEach(function(freq, i) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        osc.type = 'sine';
+        gain.gain.value = 0.12;
+        osc.start(ctx.currentTime + i * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.35);
+        osc.stop(ctx.currentTime + i * 0.15 + 0.35);
+      });
+    } catch(ex) {}
+  }
+
+  function sendNotification(text) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification('Taskly', { body: text, icon: 'icon.svg', tag: 'taskly-' + Date.now() }); } catch(ex) {}
+    }
+  }
+
+  function scheduleNotification(text, date) {
+    var delay = date - new Date();
+    if (delay > 0 && delay < 86400000) {
+      setTimeout(function() { sendNotification(text); showToast(text); playSound(); }, delay);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
