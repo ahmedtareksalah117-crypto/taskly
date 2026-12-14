@@ -805,7 +805,36 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
     renderTasks();
     closeDetail();
 
-    if (hasReminder && reminderTime) scheduleNotification(title, new Date(reminderTime));
+    if (hasReminder && reminderTime) {
+      scheduleNotification(title, new Date(reminderTime));
+      addToGoogleCalendar(title, new Date(reminderTime), repeat);
+    }
+  }
+
+  function addToGoogleCalendar(title, date, repeat) {
+    var pad2 = function(n) { return n < 10 ? '0' + n : '' + n; };
+    var toGCal = function(d) {
+      return d.getFullYear() + '' + pad2(d.getMonth()+1) + pad2(d.getDate()) +
+        'T' + pad2(d.getHours()) + pad2(d.getMinutes()) + '00';
+    };
+    var end = new Date(date.getTime() + 15 * 60000);
+    var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+      '&text=' + encodeURIComponent(title) +
+      '&dates=' + toGCal(date) + '/' + toGCal(end);
+
+    if (repeat && repeat !== 'none') {
+      var rrule = '';
+      switch (repeat) {
+        case 'daily': rrule = 'RRULE:FREQ=DAILY'; break;
+        case 'weekdays': rrule = 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'; break;
+        case 'weekly': rrule = 'RRULE:FREQ=WEEKLY'; break;
+        case 'monthly': rrule = 'RRULE:FREQ=MONTHLY'; break;
+      }
+      if (rrule) url += '&recur=' + encodeURIComponent(rrule);
+    }
+
+    url += '&details=' + encodeURIComponent('Added from Taskly');
+    window.open(url, '_blank');
   }
 
   function deleteTask() {
