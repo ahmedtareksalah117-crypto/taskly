@@ -688,17 +688,27 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
   function playSound() {
     try {
       var ctx = new (window.AudioContext || window.webkitAudioContext)();
-      [587, 784, 880].forEach(function(freq, i) {
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.frequency.value = freq;
-        osc.type = 'sine';
-        gain.gain.value = 0.12;
-        osc.start(ctx.currentTime + i * 0.15);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.35);
-        osc.stop(ctx.currentTime + i * 0.15 + 0.35);
-      });
+      var t = ctx.currentTime;
+      var ringFreqs = [1200, 900, 1200, 900, 1200, 900];
+      var onDur = 0.12, offDur = 0.08, pauseDur = 0.35;
+      var pos = t;
+      for (var cycle = 0; cycle < 2; cycle++) {
+        for (var i = 0; i < ringFreqs.length; i++) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.frequency.value = ringFreqs[i];
+          osc.type = 'square';
+          gain.gain.setValueAtTime(0, pos);
+          gain.gain.linearRampToValueAtTime(0.15, pos + 0.01);
+          gain.gain.setValueAtTime(0.15, pos + onDur - 0.01);
+          gain.gain.linearRampToValueAtTime(0, pos + onDur);
+          osc.start(pos);
+          osc.stop(pos + onDur);
+          pos += onDur + offDur;
+        }
+        pos += pauseDur;
+      }
     } catch(ex) {}
   }
 
