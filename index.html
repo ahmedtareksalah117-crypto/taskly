@@ -870,7 +870,7 @@ header h1{font-size:28px;font-weight:600;letter-spacing:-0.5px}
   function sendNotification(text) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     if (swReg) {
-      try { swReg.showNotification('Taskly', { body: text, icon: 'icon.svg', tag: 'taskly-' + Date.now(), vibrate: [200, 100, 200], requireInteraction: true }); } catch(ex) {
+      try { swReg.showNotification('Taskly - Reminder!', { body: text, icon: 'icon.svg', tag: 'taskly-' + Date.now(), vibrate: [300, 100, 300, 100, 300], silent: false, requireInteraction: true }); } catch(ex) {
         try { new Notification('Taskly', { body: text, icon: 'icon.svg' }); } catch(ex2) {}
       }
     } else {

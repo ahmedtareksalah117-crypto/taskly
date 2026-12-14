@@ -1,4 +1,4 @@
-var CACHE = 'taskly-v5';
+var CACHE = 'taskly-v6';
 var ASSETS = ['./', './index.html', './icon.svg', './manifest.json'];
 
 var pendingReminders = [];
@@ -58,12 +58,14 @@ function checkRemindersInSW() {
   pendingReminders.forEach(function(r) {
     var remTime = new Date(r.time).getTime();
     if (remTime <= now) {
-      self.registration.showNotification('Taskly', {
+      self.registration.showNotification('Taskly - Reminder!', {
         body: r.title,
         icon: './icon.svg',
         tag: 'taskly-' + r.id,
-        vibrate: [200, 100, 200],
-        requireInteraction: true
+        vibrate: [300, 100, 300, 100, 300],
+        silent: false,
+        requireInteraction: true,
+        actions: [{ action: 'open', title: 'Open' }, { action: 'done', title: 'Done' }]
       });
       fired.push(r.id);
     }
